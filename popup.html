@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chess Engine Didático</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="title-group">
+        <span class="logo">♞</span>
+        <div>
+          <h1>Chess Engine Didático</h1>
+          <p class="subtitle">Stockfish 19 (WASM/UCI) • Negamax Alfa-Beta</p>
+        </div>
+      </div>
+      <div id="status-badge" class="status-badge">Vez das Brancas</div>
+    </header>
+
+    <main class="main-layout">
+      <!-- Coluna Esquerda: Barra de Avaliação + Tabuleiro -->
+      <section class="board-section">
+        <div class="board-wrapper">
+          <div class="eval-bar-container" title="Barra de Avaliação (Brancas vs Pretas)">
+            <div id="eval-bar-fill" class="eval-bar-fill"></div>
+            <span id="eval-bar-text" class="eval-bar-text">0.0</span>
+          </div>
+
+          <div class="board-container">
+            <div id="chessboard" class="chessboard"></div>
+            <div id="promo-overlay" class="promo-overlay hidden">
+              <div class="promo-box">
+                <p>Promover peão para:</p>
+                <div class="promo-choices">
+                  <button data-piece="Q" class="promo-btn">♕</button>
+                  <button data-piece="R" class="promo-btn">♖</button>
+                  <button data-piece="B" class="promo-btn">♗</button>
+                  <button data-piece="N" class="promo-btn">♘</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="board-controls">
+          <button id="btn-new" class="btn btn-primary">Novo Jogo</button>
+          <button id="btn-undo" class="btn">Desfazer</button>
+          <button id="btn-flip" class="btn">Inverter</button>
+          <button id="btn-engine-move" class="btn btn-accent">Motor Jogar</button>
+        </div>
+      </section>
+
+      <!-- Coluna Direita: Raio-X Didático do Motor -->
+      <aside class="inspector-section">
+        <div class="card">
+          <h2>Configurações do Motor</h2>
+          <div class="control-row">
+            <label for="select-engine">Motor:</label>
+            <select id="select-engine">
+              <option value="stockfish" selected>Stockfish 19 (WASM / UCI)</option>
+              <option value="didactic">Motor Didático (JS Puro)</option>
+            </select>
+          </div>
+
+          <div class="control-row">
+            <label for="select-mode">Modo:</label>
+            <select id="select-mode">
+              <option value="w">Você (Brancas) vs Motor</option>
+              <option value="b">Você (Pretas) vs Motor</option>
+              <option value="free">Análise Livre (Manual)</option>
+            </select>
+          </div>
+
+          <div id="stockfish-options">
+            <div class="control-row">
+              <label for="select-sf-depth">Profundidade (Ply):</label>
+              <select id="select-sf-depth">
+                <option value="5">5 (Instantâneo)</option>
+                <option value="8">8 (Rápido)</option>
+                <option value="10" selected>10 (Equilibrado)</option>
+                <option value="12">12 (Forte)</option>
+                <option value="15">15 (Muito forte)</option>
+              </select>
+            </div>
+            <div class="control-row">
+              <label for="select-sf-skill">Nível (Skill Level):</label>
+              <select id="select-sf-skill">
+                <option value="1">1 (Iniciante)</option>
+                <option value="5">5 (Casual)</option>
+                <option value="10">10 (Intermediário)</option>
+                <option value="15">15 (Avançado)</option>
+                <option value="20" selected>20 (Máximo)</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="didactic-options" class="hidden">
+            <div class="control-row">
+              <label for="select-depth">Profundidade (Ply):</label>
+              <select id="select-depth">
+                <option value="1">1 (Só resposta imediata)</option>
+                <option value="2">2 (Rápido)</option>
+                <option value="3" selected>3 (Recomendado)</option>
+                <option value="4">4 (Mais forte / lento)</option>
+              </select>
+            </div>
+
+            <div class="checkbox-row">
+              <label>
+                <input type="checkbox" id="chk-alphabeta" checked />
+                Usar Poda Alfa-Beta
+              </label>
+            </div>
+            <div class="checkbox-row">
+              <label>
+                <input type="checkbox" id="chk-quiescence" checked />
+                Busca de Quiescência (capturas)
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Raio-X da Última Busca</h2>
+          <div class="stats-grid">
+            <div class="stat-item">
+              <span class="stat-label">Nós Avaliados</span>
+              <span id="stat-nodes" class="stat-value">-</span>
+            </div>
+            <div class="stat-item">
+              <span id="stat-second-label" class="stat-label">NPS (Nós/s)</span>
+              <span id="stat-cutoffs" class="stat-value">-</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label">Tempo</span>
+              <span id="stat-time" class="stat-value">-</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label">Avaliação</span>
+              <span id="stat-score" class="stat-value">0.00</span>
+            </div>
+          </div>
+
+          <div class="eval-breakdown">
+            <span>Material: <strong id="stat-material">0</strong> cp</span>
+            <span>Posicional: <strong id="stat-positional">0</strong> cp</span>
+          </div>
+
+          <div class="pv-box">
+            <span class="stat-label">Linha Principal (PV):</span>
+            <div id="stat-pv" class="pv-text">-</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>FEN & Histórico</h2>
+          <div class="fen-row">
+            <input type="text" id="input-fen" class="fen-input" spellcheck="false" />
+            <button id="btn-load-fen" class="btn btn-small">Carregar</button>
+          </div>
+          <div id="move-history" class="move-history"></div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

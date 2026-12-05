@@ -18,6 +18,9 @@ let legalMovesForSelected = [];
 let flipped = false;
 let isEngineThinking = false;
 let pendingPromotion = null; // { fromRow, fromCol, toRow, toCol, candidates }
+let suggestedMoveUCI = null;
+let lastChessComSignature = '';
+let activeChessComTabId = null;
 
 // Elementos DOM
 const boardEl = document.getElementById('chessboard');
@@ -25,6 +28,14 @@ const statusBadgeEl = document.getElementById('status-badge');
 const evalBarFillEl = document.getElementById('eval-bar-fill');
 const evalBarTextEl = document.getElementById('eval-bar-text');
 const promoOverlayEl = document.getElementById('promo-overlay');
+
+const chesscomDotEl = document.getElementById('chesscom-dot');
+const chesscomStatusTextEl = document.getElementById('chesscom-status-text');
+const chkChesscomSyncEl = document.getElementById('chk-chesscom-sync');
+const chkChesscomArrowEl = document.getElementById('chk-chesscom-arrow');
+const chesscomLastMoveEl = document.getElementById('chesscom-last-move');
+const chesscomBestMoveEl = document.getElementById('chesscom-best-move');
+const btnSyncChesscomEl = document.getElementById('btn-sync-chesscom');
 
 const selectEngineEl = document.getElementById('select-engine');
 const stockfishOptionsEl = document.getElementById('stockfish-options');
@@ -82,6 +93,17 @@ function renderBoard() {
 
     if (kingInCheck && kingInCheck.row === row && kingInCheck.col === col) {
       sq.classList.add('in-check');
+    }
+
+    if (suggestedMoveUCI && suggestedMoveUCI.length >= 4) {
+      const files = 'abcdefgh';
+      const sFromCol = files.indexOf(suggestedMoveUCI[0]);
+      const sFromRow = 8 - parseInt(suggestedMoveUCI[1], 10);
+      const sToCol = files.indexOf(suggestedMoveUCI[2]);
+      const sToRow = 8 - parseInt(suggestedMoveUCI[3], 10);
+      if ((row === sFromRow && col === sFromCol) || (row === sToRow && col === sToCol)) {
+        sq.classList.add('suggested-sq');
+      }
     }
 
     // Coordenadas nas bordas
@@ -256,7 +278,8 @@ function executePlayerMove(move) {
   }
 }
 
-async function triggerEngineMove() {
+async function triggerEngineMove(options = {}) {
+  const { suggestOnly = false } = options;
   const status = game.getGameStatus();
   if (status === 'checkmate' || status === 'stalemate' || status.startsWith('draw')) {
     return;
@@ -302,9 +325,14 @@ async function triggerEngineMove() {
       updateScoreUI(result.score, result.mateIn);
       statPvEl.textContent = result.pvUCI.length > 0 ? result.pvUCI.slice(0, 8).join(' → ') : '-';
 
-      const move = uciMoveToGameMove(game, result.bestMoveUCI);
-      if (move) {
-        game.makeMove(move);
+      suggestedMoveUCI = result.bestMoveUCI || null;
+      applySuggestedMoveFeedback(suggestedMoveUCI);
+
+      if (!suggestOnly) {
+        const move = uciMoveToGameMove(game, result.bestMoveUCI);
+        if (move) {
+          game.makeMove(move);
+        }
       }
 
       isEngineThinking = false;
@@ -340,7 +368,10 @@ async function triggerEngineMove() {
     updateScoreUI(result.score, null);
     statPvEl.textContent = result.pvUCI.length > 0 ? result.pvUCI.join(' → ') : '-';
 
-    if (result.bestMove) {
+    suggestedMoveUCI = result.bestMove ? moveToUCI(result.bestMove) : null;
+    applySuggestedMoveFeedback(suggestedMoveUCI);
+
+    if (!suggestOnly && result.bestMove) {
       game.makeMove(result.bestMove);
     }
 
@@ -350,6 +381,28 @@ async function triggerEngineMove() {
     renderBoard();
     updateEvalBar(result.score);
   }, 20);
+}
+
+function formatReadableUCI(uci) {
+  if (!uci || uci.length < 4) return '-';
+  const from = uci.slice(0, 2);
+  const to = uci.slice(2, 4);
+  const promo = uci.length > 4 ? `=${uci[4].toUpperCase()}` : '';
+  return `${from} → ${to}${promo}`;
+}
+
+function applySuggestedMoveFeedback(uci) {
+  chesscomBestMoveEl.textContent = formatReadableUCI(uci);
+  if (activeChessComTabId && chkChesscomArrowEl.checked && uci) {
+    chrome.tabs.sendMessage(activeChessComTabId, {
+      type: 'SHOW_SUGGESTED_MOVE',
+      uciMove: uci,
+    }).catch(() => {});
+  } else if (activeChessComTabId && !chkChesscomArrowEl.checked) {
+    chrome.tabs.sendMessage(activeChessComTabId, {
+      type: 'CLEAR_SUGGESTED_MOVE',
+    }).catch(() => {});
+  }
 }
 
 function updateScoreUI(scoreCp, mateIn) {
@@ -455,5 +508,84 @@ selectModeEl.addEventListener('change', () => {
   }
 });
 
+// Integração ao vivo com o Chess.com
+function handleChessComPosition(payload, forceAnalyze = false) {
+  if (!payload || !payload.fen) return;
+
+  chesscomDotEl.className = 'dot dot-online';
+  chesscomStatusTextEl.textContent = 'Conectado ao Chess.com (Ao vivo)';
+
+  if (payload.lastMoveSan) {
+    chesscomLastMoveEl.textContent = payload.lastMoveSan;
+  } else if (payload.highlights?.length >= 2) {
+    chesscomLastMoveEl.textContent = `${payload.highlights[0]} / ${payload.highlights[1]}`;
+  } else {
+    chesscomLastMoveEl.textContent = 'Início';
+  }
+
+  if (!chkChesscomSyncEl.checked && !forceAnalyze) return;
+
+  const signature = `${payload.fen}|${payload.flipped}`;
+  if (!forceAnalyze && signature === lastChessComSignature) return;
+  lastChessComSignature = signature;
+
+  try {
+    game.loadFEN(payload.fen);
+    flipped = Boolean(payload.flipped);
+    selectedSquare = null;
+    legalMovesForSelected = [];
+    suggestedMoveUCI = null;
+    chesscomBestMoveEl.textContent = 'Calculando...';
+    renderBoard();
+    triggerEngineMove({ suggestOnly: true });
+  } catch (err) {
+    console.warn('FEN recebido do Chess.com inválido:', payload.fen, err);
+  }
+}
+
+async function queryActiveChessComTab(forceAnalyze = false) {
+  if (!chrome?.tabs?.query) return;
+  try {
+    const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+    const tab = tabs[0];
+    if (!tab || !tab.url || !tab.url.includes('chess.com')) {
+      chesscomDotEl.className = 'dot dot-offline';
+      chesscomStatusTextEl.textContent = 'Abra uma partida no Chess.com';
+      return;
+    }
+    activeChessComTabId = tab.id;
+    const response = await chrome.tabs.sendMessage(tab.id, { type: 'GET_CHESSCOM_STATE' });
+    if (response?.ok && response.payload) {
+      handleChessComPosition(response.payload, forceAnalyze);
+    } else {
+      chesscomDotEl.className = 'dot dot-offline';
+      chesscomStatusTextEl.textContent = 'Tabuleiro não encontrado nesta página';
+    }
+  } catch {
+    chesscomDotEl.className = 'dot dot-offline';
+    chesscomStatusTextEl.textContent = 'Recarregue a aba do Chess.com';
+  }
+}
+
+if (chrome?.runtime?.onMessage) {
+  chrome.runtime.onMessage.addListener((message, sender) => {
+    if (message?.type === 'CHESSCOM_POSITION_UPDATE') {
+      if (sender?.tab?.id) {
+        activeChessComTabId = sender.tab.id;
+      }
+      handleChessComPosition(message.payload, false);
+    }
+  });
+}
+
+btnSyncChesscomEl.addEventListener('click', () => {
+  queryActiveChessComTab(true);
+});
+
+chkChesscomArrowEl.addEventListener('change', () => {
+  applySuggestedMoveFeedback(suggestedMoveUCI);
+});
+
 // Inicialização
 renderBoard();
+queryActiveChessComTab(true);

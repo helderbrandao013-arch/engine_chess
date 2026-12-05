@@ -13,11 +13,44 @@
         <span class="logo">♞</span>
         <div>
           <h1>Chess Engine Didático</h1>
-          <p class="subtitle">Stockfish 19 (WASM/UCI) • Negamax Alfa-Beta</p>
+          <p class="subtitle">Stockfish 19 (WASM/UCI) • Leitor Chess.com</p>
         </div>
       </div>
       <div id="status-badge" class="status-badge">Vez das Brancas</div>
     </header>
+
+    <!-- Painel Ao Vivo do Chess.com -->
+    <section class="card chesscom-card">
+      <div class="chesscom-header">
+        <div class="chesscom-status-group">
+          <span id="chesscom-dot" class="dot dot-offline"></span>
+          <span id="chesscom-status-text">Aguardando aba do Chess.com...</span>
+        </div>
+        <button id="btn-sync-chesscom" class="btn btn-small">Ler Tela Agora</button>
+      </div>
+
+      <div class="chesscom-controls">
+        <label class="inline-check">
+          <input type="checkbox" id="chk-chesscom-sync" checked />
+          Sincronizar ao vivo
+        </label>
+        <label class="inline-check">
+          <input type="checkbox" id="chk-chesscom-arrow" checked />
+          Seta no Chess.com
+        </label>
+      </div>
+
+      <div class="suggestion-banner">
+        <div class="suggestion-col">
+          <span class="stat-label">Último lance (Chess.com)</span>
+          <strong id="chesscom-last-move" class="suggestion-move muted-val">-</strong>
+        </div>
+        <div class="suggestion-col">
+          <span class="stat-label">Próximo lance sugerido</span>
+          <strong id="chesscom-best-move" class="suggestion-move accent-val">-</strong>
+        </div>
+      </div>
+    </section>
 
     <main class="main-layout">
       <!-- Coluna Esquerda: Barra de Avaliação + Tabuleiro -->

@@ -5,6 +5,7 @@ import { ChessGame, INITIAL_FEN, moveToUCI } from '../engine/chess.js';
 import { evaluateDetailed } from '../engine/eval.js';
 import { findBestMove } from '../engine/search.js';
 import { parseUciInfoLine, uciMoveToGameMove } from '../engine/stockfish-adapter.js';
+import { buildFenFromChessComPieces } from '../engine/chesscom-parser.js';
 
 const require = createRequire(import.meta.url);
 
@@ -121,4 +122,21 @@ test('Stockfish 19 WASM responde UCI e retorna bestmove legal', async () => {
   assert.ok(lines.some((l) => l === 'uciok'), 'Stockfish deve responder uciok');
   assert.ok(lines.some((l) => l === 'readyok'), 'Stockfish deve responder readyok');
   assert.ok(legalMove, `Stockfish deve retornar um lance legal, recebeu: ${bestUci}`);
+});
+
+test('buildFenFromChessComPieces converte peças do DOM do Chess.com em FEN válido', () => {
+  const pieces = [
+    { type: 'br', square: '18' }, { type: 'bn', square: '28' }, { type: 'bb', square: '38' }, { type: 'bq', square: '48' },
+    { type: 'bk', square: '58' }, { type: 'bb', square: '68' }, { type: 'bn', square: '78' }, { type: 'br', square: '88' },
+    { type: 'bp', square: '17' }, { type: 'bp', square: '27' }, { type: 'bp', square: '37' }, { type: 'bp', square: '47' },
+    { type: 'bp', square: '57' }, { type: 'bp', square: '67' }, { type: 'bp', square: '77' }, { type: 'bp', square: '87' },
+    { type: 'wp', square: '12' }, { type: 'wp', square: '22' }, { type: 'wp', square: '32' }, { type: 'wp', square: '42' },
+    { type: 'wp', square: '54' }, // e4 jogado!
+    { type: 'wp', square: '62' }, { type: 'wp', square: '72' }, { type: 'wp', square: '82' },
+    { type: 'wr', square: '11' }, { type: 'wn', square: '21' }, { type: 'wb', square: '31' }, { type: 'wq', square: '41' },
+    { type: 'wk', square: '51' }, { type: 'wb', square: '61' }, { type: 'wn', square: '71' }, { type: 'wr', square: '81' },
+  ];
+
+  const fen = buildFenFromChessComPieces(pieces, { turn: 'b', fullmoveNumber: 1 });
+  assert.equal(fen, 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1');
 });

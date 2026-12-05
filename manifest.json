@@ -1,11 +1,32 @@
 {
   "manifest_version": 3,
-  "name": "Chess Engine Didático (Stockfish)",
-  "version": "1.1.0",
-  "description": "Motor de xadrez com Stockfish 19 (WASM/UCI) e modo didático Negamax/Alfa-Beta para estudo.",
+  "name": "Chess Engine Didático (Stockfish + Chess.com)",
+  "version": "1.2.0",
+  "description": "Lê o tabuleiro do Chess.com em tempo real e sugere o próximo lance com Stockfish 19 (WASM/UCI) ou motor didático.",
+  "permissions": [
+    "activeTab",
+    "sidePanel",
+    "tabs"
+  ],
+  "host_permissions": [
+    "*://*.chess.com/*"
+  ],
   "content_security_policy": {
     "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';"
   },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "side_panel": {
+    "default_path": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["*://*.chess.com/*"],
+      "js": ["content/chesscom-observer.js"],
+      "run_at": "document_idle"
+    }
+  ],
   "action": {
     "default_popup": "popup.html",
     "default_title": "Chess Engine Didático",

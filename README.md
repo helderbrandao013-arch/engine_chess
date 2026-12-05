@@ -4,6 +4,8 @@ Um motor de xadrez completo construído em JavaScript puro, sem dependências ex
 
 ## Estrutura do Projeto
 
+- `content/chesscom-observer.js` + `engine/chesscom-parser.js`: Observa o tabuleiro do **Chess.com** em tempo real (`MutationObserver`), lê o último lance, gera o FEN e desenha uma seta SVG com o próximo lance sugerido.
+- `background.js`: Service Worker que abre o **Side Panel** do Chrome ao clicar no ícone da extensão (para permanecer aberto ao lado do Chess.com).
 - `engine/stockfish-adapter.js`: Adaptador **UCI** (*Universal Chess Interface*) que executa o **Stockfish 19 (WASM)** em um *Web Worker* local e interpreta `info` e `bestmove`.
 - `lib/stockfish/`: Binários locais `stockfish-19-lite-single.js` e `stockfish-19-lite-single.wasm` (compatíveis com Chrome Manifest V3 sem depender de rede externa).
 - `engine/chess.js`: Tabuleiro 8x8, regras completas (roque, *en passant*, promoção, xeque, xeque-mate, afogamento), importação/exportação de FEN e `makeMove`/`undoMove`.
